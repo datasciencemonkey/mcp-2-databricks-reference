@@ -1,4 +1,4 @@
-# mcp-databricks-reference
+# mcp-2-databricks-reference
 
 A reference MCP server for the 2026-07-28 MCP specification, built to run on Databricks Apps.
 

@@ -1,5 +1,5 @@
 [project]
-name = "mcp-databricks-reference"
+name = "mcp-2-databricks-reference"
 version = "0.1.0"
 description = "Reference MCP server (spec 2026-07-28) for Databricks Apps"
 requires-python = ">=3.11"
