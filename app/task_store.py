@@ -1,4 +1,4 @@
-"""Where task handles live: SQLite locally, Lakebase (Postgres) on Databricks Apps.
+"""Where task handles live: memory (local default), SQLite, or Lakebase on Databricks Apps.
 
 A row only maps task_id -> (owner, job_id, run_id). The work itself is the
 Databricks Job run, which Databricks persists, so the store stays tiny and any
@@ -39,6 +39,20 @@ def now_iso() -> str:
 class TaskStore(Protocol):
     def put(self, row: TaskRow) -> None: ...
     def get(self, task_id: str, owner: str) -> TaskRow | None: ...
+
+
+class MemoryTaskStore:
+    """Local default: no setup, gone when the process exits."""
+
+    def __init__(self) -> None:
+        self._rows: dict[str, TaskRow] = {}
+
+    def put(self, row: TaskRow) -> None:
+        self._rows[row.task_id] = row
+
+    def get(self, task_id: str, owner: str) -> TaskRow | None:
+        row = self._rows.get(task_id)
+        return row if row and row.owner == owner else None
 
 
 class SqliteTaskStore:
@@ -100,7 +114,11 @@ class LakebaseTaskStore:
 
 
 def make_store() -> TaskStore:
-    kind = os.environ.get("TASK_STORE", "lakebase" if os.environ.get("PGHOST") else "sqlite")
+    """TASK_STORE = memory | sqlite | lakebase. Default: lakebase when Apps has
+    attached a database (PGHOST set), otherwise memory for local testing."""
+    kind = os.environ.get("TASK_STORE", "lakebase" if os.environ.get("PGHOST") else "memory")
     if kind == "lakebase":
         return LakebaseTaskStore()
-    return SqliteTaskStore(os.environ.get("TASK_STORE_PATH", "tasks.db"))
+    if kind == "sqlite":
+        return SqliteTaskStore(os.environ.get("TASK_STORE_PATH", "tasks.db"))
+    return MemoryTaskStore()

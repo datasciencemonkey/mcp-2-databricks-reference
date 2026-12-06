@@ -52,7 +52,7 @@ class Wire:
 def start_server(extra_env=None):
     port = _free_port()
     env = {**os.environ, "JOBS_BACKEND": "fake", "FAKE_JOB_SECONDS": "2",
-           "JOB_POLL_SECONDS": "0.5", "PORT": str(port), "TASK_STORE": "sqlite",
+           "JOB_POLL_SECONDS": "0.5", "PORT": str(port),
            **(extra_env or {})}
     proc = subprocess.Popen([sys.executable, "-m", "app.server"], cwd=ROOT, env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -77,6 +77,6 @@ def stop_server(proc):
 @pytest.fixture(scope="session")
 def wire(tmp_path_factory):
     d = tmp_path_factory.mktemp("srv")
-    proc, w = start_server({"TASK_STORE_PATH": str(d / "tasks.db")})
+    proc, w = start_server({"TASK_STORE": "memory"})
     yield w
     stop_server(proc)

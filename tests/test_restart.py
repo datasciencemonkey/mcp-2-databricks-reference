@@ -8,7 +8,7 @@ TASKS = {"extensions": {"io.modelcontextprotocol/tasks": {}}}
 
 
 def test_task_survives_restart(tmp_path):
-    env = {"TASK_STORE_PATH": str(tmp_path / "tasks.db"),
+    env = {"TASK_STORE": "sqlite", "TASK_STORE_PATH": str(tmp_path / "tasks.db"),
            "FAKE_JOBS_FILE": str(tmp_path / "jobs.json"), "FAKE_JOB_SECONDS": "2"}
     proc, wire = start_server(env)
     task = wire.tool("run_job", {"job_id": 102}, caps=TASKS)["result"]

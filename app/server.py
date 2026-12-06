@@ -130,7 +130,7 @@ async def health(_: Request) -> JSONResponse:
 
 
 mcp.add_provider(SkillsDirectoryProvider(HERE / "skills"))
-# Tasks extension backed by Lakebase on Apps (SQLite locally). See app/job_tasks.py.
+# Tasks extension: Lakebase on Apps, memory locally (TASK_STORE overrides). See app/job_tasks.py.
 mcp.add_extension(JobTasksExtension(make_store()))
 
 
