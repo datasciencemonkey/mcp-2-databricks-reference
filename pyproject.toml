@@ -6,7 +6,11 @@ requires-python = ">=3.11"
 dependencies = [
     "fastmcp[tasks]==4.2.7",
     "mcp==2.3.0",
+    "databricks-sdk==0.172.0",
 ]
+
+[dependency-groups]
+dev = ["pytest>=8"]
 
 [tool.uv]
 package = false
