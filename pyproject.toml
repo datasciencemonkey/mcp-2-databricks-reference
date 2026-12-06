@@ -1,0 +1,9 @@
+[project]
+name = "mcp-databricks-reference"
+version = "0.1.0"
+description = "Reference MCP server (spec 2026-07-28) for Databricks Apps"
+requires-python = ">=3.11"
+dependencies = [
+    "fastmcp[tasks]==4.2.7",
+    "mcp==2.3.0",
+]
