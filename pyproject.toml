@@ -7,3 +7,6 @@ dependencies = [
     "fastmcp[tasks]==4.2.7",
     "mcp==2.3.0",
 ]
+
+[tool.uv]
+package = false

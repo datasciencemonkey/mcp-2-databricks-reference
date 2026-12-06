@@ -13,7 +13,7 @@ Reference MCP server for the **2026-07-28 MCP spec** ("MCP 2.0" informally), bui
 - `app/` - (step 2) the reference server deployed to Databricks Apps.
 
 ## Commands
-- `uv venv && uv pip install -e .` (or `pip install -e .`)
+- `uv sync` (creates .venv from pyproject.toml)
 - `python playground/server.py` then `python playground/trace.py`
 
 ## Wire facts verified locally (FastMCP 4.2.7 / mcp 2.3.0)

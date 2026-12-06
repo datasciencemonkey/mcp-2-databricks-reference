@@ -5,7 +5,7 @@ A reference MCP server for the 2026-07-28 MCP specification, built to run on Dat
 ## Step 1: see the new protocol on the wire
 
 ```bash
-uv venv && . .venv/bin/activate && uv pip install -e .
+uv sync && . .venv/bin/activate
 python playground/server.py          # terminal 1: http://127.0.0.1:8000/mcp
 python playground/trace.py           # terminal 2: walks every feature with raw HTTP
 ```
