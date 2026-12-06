@@ -3,7 +3,6 @@ command: ["python", "-m", "app.server"]
 env:
   - name: JOB_POLL_SECONDS
     value: "10"
-  # Tasks backend. memory:// works on a single instance but loses in-flight task handles on
-  # restart (the Job itself keeps running; recover it with get_job_run). See README.
-  - name: FASTMCP_DOCKET_URL
-    value: "memory://"
+# Task handles go to Lakebase: attach a Lakebase database as an App resource and
+# Apps injects PGHOST/PGDATABASE/PGUSER. Without it, the server falls back to SQLite
+# on local disk (lost on redeploy). Step 3 verifies the Lakebase wiring.

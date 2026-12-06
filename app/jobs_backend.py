@@ -9,6 +9,7 @@ an in-memory fake when JOBS_BACKEND=fake so tests need no workspace.
 from __future__ import annotations
 
 import itertools
+import json
 import os
 import time
 from dataclasses import dataclass, field
@@ -108,6 +109,24 @@ class FakeJobs:
     tokens: dict[str, int] = field(default_factory=dict)
     _ids: itertools.count = field(default_factory=lambda: itertools.count(9001))
 
+    # Optional file persistence so tests can restart the server mid-run.
+    def _path(self) -> str | None:
+        return os.environ.get("FAKE_JOBS_FILE")
+
+    def _load(self) -> None:
+        p = self._path()
+        if p and os.path.exists(p):
+            d = json.load(open(p))
+            self.runs = {int(k): _FakeRun(**v) for k, v in d["runs"].items()}
+            self.tokens = d["tokens"]
+            self._ids = itertools.count(max(self.runs, default=9000) + 1)
+
+    def _save(self) -> None:
+        p = self._path()
+        if p:
+            json.dump({"runs": {k: vars(v) for k, v in self.runs.items()},
+                       "tokens": self.tokens}, open(p, "w"))
+
     def list_jobs(self, name_contains: str | None, limit: int) -> list[JobSummary]:
         hits = [JobSummary(i, n) for i, n in self.jobs.items()
                 if not name_contains or name_contains.lower() in n.lower()]
@@ -120,10 +139,11 @@ class FakeJobs:
         if idempotency_token and idempotency_token in self.tokens:
             return self.tokens[idempotency_token]  # same token -> same run, like the real API
         run_id = next(self._ids)
-        self.runs[run_id] = _FakeRun(job_id, time.monotonic(),
+        self.runs[run_id] = _FakeRun(job_id, time.time(),
                                      float(os.environ.get("FAKE_JOB_SECONDS", "3")))
         if idempotency_token:
             self.tokens[idempotency_token] = run_id
+        self._save()
         return run_id
 
     def get_run(self, run_id: int) -> RunStatus:
@@ -133,16 +153,18 @@ class FakeJobs:
         url = f"https://example.cloud.databricks.com/jobs/{r.job_id}/runs/{run_id}"
         if r.cancelled:
             return RunStatus(run_id, r.job_id, "TERMINATED", "CANCELED", "Cancelled by user", url)
-        if time.monotonic() - r.started >= r.seconds:
+        if time.time() - r.started >= r.seconds:
             return RunStatus(run_id, r.job_id, "TERMINATED", "SUCCESS", "", url)
         return RunStatus(run_id, r.job_id, "RUNNING", None, "", url)
 
     def cancel_run(self, run_id: int) -> None:
         self.get_run(run_id)
         self.runs[run_id].cancelled = True
+        self._save()
 
 
 _fake = FakeJobs()
+_fake._load()
 
 
 def jobs_for(user_token: str | None) -> JobsBackend:

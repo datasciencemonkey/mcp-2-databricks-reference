@@ -1,7 +1,8 @@
 """Partner-engineering MCP server for Databricks Apps (MCP spec 2026-07-28).
 
 What it shows that UC Skills alone does not:
-  * Tasks: `run_job` starts a Databricks Job and returns a task handle; the agent polls.
+  * Tasks: `run_job` starts a Databricks Job and returns a task handle stored in
+    Lakebase; the agent polls, and handles survive restarts and replicas.
   * MRTR: `cancel_job_run` asks the user to confirm with input_required (no held stream).
   * MCP Apps: `show_job_run` renders a live status card in hosts that support UI.
   * Skills: ships one skill that documents these tools. Team-wide skills live in UC.
@@ -21,11 +22,12 @@ from fastmcp import Context, FastMCP
 from fastmcp.apps import UI_MIME_TYPE, AppConfig
 from fastmcp.server.dependencies import get_http_headers
 from fastmcp.skills.provider import SkillsDirectoryProvider
-from fastmcp_tasks import TasksExtension
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
+from app.job_tasks import JobTasksExtension
 from app.jobs_backend import jobs_for
+from app.task_store import make_store
 
 HERE = Path(__file__).parent
 POLL_SECONDS = float(os.environ.get("JOB_POLL_SECONDS", "5"))
@@ -57,7 +59,7 @@ def list_jobs(name_contains: str | None = None, limit: int = 20) -> list[dict]:
     return [asdict(j) for j in _jobs().list_jobs(name_contains, limit)]
 
 
-@mcp.tool(task=True)
+@mcp.tool
 async def run_job(
     job_id: int,
     job_parameters: dict[str, str] | None = None,
@@ -66,9 +68,9 @@ async def run_job(
 ) -> dict:
     """Start a Databricks Job and wait for it to finish.
 
-    Runs as a background Task for clients that support the Tasks extension, and
-    synchronously otherwise. Pass an idempotency_token so a retried call reuses
-    the same run instead of starting a second one.
+    Clients that declare the Tasks extension get a task handle straight away
+    (see app/job_tasks.py); other clients wait here for the run to finish. Pass an
+    idempotency_token so a retried call reuses the same run.
     """
     jobs = _jobs()
     run_id = await asyncio.to_thread(jobs.run_now, job_id, job_parameters, idempotency_token)
@@ -128,8 +130,8 @@ async def health(_: Request) -> JSONResponse:
 
 
 mcp.add_provider(SkillsDirectoryProvider(HERE / "skills"))
-# Backend from FASTMCP_DOCKET_URL: memory:// by default (single process, lost on restart).
-mcp.add_extension(TasksExtension())
+# Tasks extension backed by Lakebase on Apps (SQLite locally). See app/job_tasks.py.
+mcp.add_extension(JobTasksExtension(make_store()))
 
 
 def main() -> None:

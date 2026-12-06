@@ -86,3 +86,20 @@ def test_mcp_app_ui_linked(wire):
     page = wire.call("resources/read", {"uri": ui}, name=ui)["result"]["contents"][0]
     assert page["mimeType"].startswith("text/html")
     assert "ui/initialize" in page["text"]
+
+
+def test_task_cancel(wire):
+    res = wire.tool("run_job", {"job_id": 103, "idempotency_token": "tc-1"}, caps=TASKS)["result"]
+    assert wire.call("tasks/cancel", {"taskId": res["taskId"]}, caps=TASKS)["result"]["resultType"] == "complete"
+    assert wire.call("tasks/get", {"taskId": res["taskId"]}, caps=TASKS)["result"]["status"] == "cancelled"
+
+
+def test_tasks_methods_require_capability(wire):
+    res = wire.tool("run_job", {"job_id": 101, "idempotency_token": "cap-1"}, caps=TASKS)["result"]
+    err = wire.call("tasks/get", {"taskId": res["taskId"]})["error"]
+    assert err["code"] == -32021
+
+
+def test_unknown_task(wire):
+    err = wire.call("tasks/get", {"taskId": "nope"}, caps=TASKS)["error"]
+    assert "Unknown task" in err["message"]

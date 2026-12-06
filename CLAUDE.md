@@ -6,11 +6,11 @@ Reference MCP server for the **2026-07-28 MCP spec** ("MCP 2.0" informally), bui
 - Python, **FastMCP 4.2.x** pinned exactly (only Python option with both the Tasks and Skills extensions). Bare `mcp` SDK 2.x lacks Tasks.
 - **Complement UC Skills, don't duplicate them.** Team-wide skills live in Unity Catalog (served by Databricks' Skills MCP server). This server only ships skills that document its own tools.
 - This server demonstrates what Databricks doesn't ship: Tasks wrapping Databricks Jobs, MCP Apps UI, stateless scaling, and sign-in via Databricks' built-in CIMD OAuth apps (Claude Code, Codex, Cursor).
-- Tasks need a durable store on Apps (multiple replicas, restarts). In-memory is local-only.
+- Tasks: `app/job_tasks.py` implements SEP-2663 itself (FastMCP's Docket needs Redis). Task rows live in Lakebase (`app/task_store.py`), SQLite locally. Polls use the caller's token; never store user tokens.
 
 ## Layout
 - `playground/` - step 1 grounding: `server.py` (one tool per feature) and `trace.py` (raw wire walkthrough).
-- `app/` - the reference server for Databricks Apps: `server.py` (tools), `jobs_backend.py` (per-user Databricks Jobs, plus `JOBS_BACKEND=fake`), `skills/` (only skills for this server's own tools), `ui/` (MCP Apps HTML). `app.yaml` + `requirements.txt` are the Apps deploy files.
+- `app/` - the reference server for Databricks Apps: `server.py` (tools), `job_tasks.py` (Tasks extension), `task_store.py` (Lakebase/SQLite), `jobs_backend.py` (per-user Databricks Jobs, plus `JOBS_BACKEND=fake`), `skills/` (only skills for this server's own tools), `ui/` (MCP Apps HTML). `app.yaml` + `requirements.txt` are the Apps deploy files.
 - `tests/` - spins up `app.server` with the fake backend and talks raw 2026-07-28 HTTP.
 
 ## Commands

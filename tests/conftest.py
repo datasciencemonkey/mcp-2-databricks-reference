@@ -49,11 +49,11 @@ class Wire:
                          name=name, caps=caps)
 
 
-@pytest.fixture(scope="session")
-def wire():
+def start_server(extra_env=None):
     port = _free_port()
     env = {**os.environ, "JOBS_BACKEND": "fake", "FAKE_JOB_SECONDS": "2",
-           "JOB_POLL_SECONDS": "0.5", "PORT": str(port)}
+           "JOB_POLL_SECONDS": "0.5", "PORT": str(port), "TASK_STORE": "sqlite",
+           **(extra_env or {})}
     proc = subprocess.Popen([sys.executable, "-m", "app.server"], cwd=ROOT, env=env,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     base = f"http://127.0.0.1:{port}"
@@ -66,6 +66,17 @@ def wire():
     else:
         proc.kill()
         raise RuntimeError("server did not start")
-    yield Wire(base)
+    return proc, Wire(base)
+
+
+def stop_server(proc):
     proc.terminate()
     proc.wait(5)
+
+
+@pytest.fixture(scope="session")
+def wire(tmp_path_factory):
+    d = tmp_path_factory.mktemp("srv")
+    proc, w = start_server({"TASK_STORE_PATH": str(d / "tasks.db")})
+    yield w
+    stop_server(proc)

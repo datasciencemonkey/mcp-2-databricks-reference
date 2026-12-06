@@ -31,7 +31,7 @@ Tools, each showing one 2026-07-28 feature on top of Databricks Jobs:
 | Tool | Feature it shows |
 | --- | --- |
 | `list_jobs` | Plain stateless call, running as the signed-in user |
-| `run_job` | **Tasks**: background task for clients that support it, synchronous otherwise. `idempotency_token` makes retries safe |
+| `run_job` | **Tasks**: returns a task handle stored in Lakebase for clients that support it, synchronous otherwise. `idempotency_token` makes retries safe |
 | `get_job_run` | Recovery: Databricks is the source of truth if the server restarts mid-run |
 | `cancel_job_run` | **MRTR**: asks the user to confirm with `input_required` |
 | `show_job_run` | **MCP Apps**: a status card UI (`ui://partner-eng/job-run.html`) |
@@ -40,10 +40,12 @@ It also serves one skill (`databricks-jobs`) that documents these tools. Team-wi
 
 ```bash
 JOBS_BACKEND=fake python -m app.server   # no workspace needed
-python -m pytest -q tests                # 11 end-to-end tests over raw HTTP
+python -m pytest -q tests                # 15 end-to-end tests over raw HTTP, incl. a restart
 python -m app.server                     # real Jobs via your default Databricks auth
 ```
 
 On Databricks Apps every call uses the user's forwarded token (`x-forwarded-access-token`).
 
-**Known limit:** the Tasks backend defaults to `memory://`. A restart loses task handles, though the Job keeps running and `get_job_run` recovers it. Durable task handles need Redis/Valkey; Lakebase (Postgres) can't back FastMCP's task queue directly.
+### Why a custom Tasks implementation
+
+FastMCP's built-in Tasks queue work on Docket, which supports only `memory://` or Redis. Here the long-running work is a Databricks Job, which Databricks already runs and persists. So `app/job_tasks.py` implements the Tasks wire protocol directly: a task is a row in Lakebase mapping `task_id -> (owner, run_id)`, and `tasks/get` asks Databricks for the run's state using the caller's own token. No user tokens are stored, any replica can answer, and handles survive redeploys (`tests/test_restart.py`). Locally the store is SQLite.
