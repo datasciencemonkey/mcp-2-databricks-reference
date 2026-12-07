@@ -1,0 +1,8 @@
+# Databricks Apps entry point. The app name must start with "mcp-" for AI Playground to list it.
+command: ["python", "-m", "app.server"]
+env:
+  - name: JOB_POLL_SECONDS
+    value: "10"
+# Task handles go to Lakebase: attach a Lakebase database as an App resource and
+# Apps injects PGHOST/PGDATABASE/PGUSER. Without it, the server falls back to SQLite
+# on local disk (lost on redeploy). Step 3 verifies the Lakebase wiring.

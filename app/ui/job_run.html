@@ -1,0 +1,32 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Job run</title>
+<style>
+ body{font:14px system-ui,sans-serif;margin:12px;color:#1b1b1b}
+ .card{border:1px solid #ddd;border-radius:8px;padding:12px;max-width:420px}
+ .state{font-weight:600;font-size:16px} .ok{color:#137333} .bad{color:#b3261e} .run{color:#8a5a00}
+ button{margin-top:8px} a{color:#1a5fb4}
+</style></head>
+<body><div class="card"><div id="title">Waiting for run data...</div>
+<div id="state" class="state"></div><div id="msg"></div><div id="link"></div>
+<button id="refresh" hidden>Refresh</button></div>
+<script>
+// MCP Apps bridge (SEP-1865): JSON-RPC over postMessage with the host.
+let nextId = 1, runId = null; const pending = {};
+function rpc(method, params){ const id = nextId++;
+  parent.postMessage({jsonrpc:"2.0", id, method, params}, "*");
+  return new Promise(r => pending[id] = r); }
+function render(s){ runId = s.run_id;
+  document.getElementById("title").textContent = `Run ${s.run_id} (job ${s.job_id})`;
+  const el = document.getElementById("state"); const v = s.result || s.state;
+  el.textContent = v; el.className = "state " + (s.result==="SUCCESS"?"ok":s.result?"bad":"run");
+  document.getElementById("msg").textContent = s.message || "";
+  document.getElementById("link").innerHTML = s.url ? `<a href="${s.url}" target="_blank">Open in Databricks</a>` : "";
+  document.getElementById("refresh").hidden = false; }
+function fromResult(res){ return res && (res.structuredContent || JSON.parse(res.content?.[0]?.text || "{}")); }
+window.addEventListener("message", e => { const m = e.data || {};
+  if (m.id && pending[m.id]) { pending[m.id](m.result); delete pending[m.id]; return; }
+  if (m.method === "ui/notifications/tool-result") render(fromResult(m.params)); });
+document.getElementById("refresh").onclick = async () =>
+  render(fromResult(await rpc("tools/call", {name:"get_job_run", arguments:{run_id: runId}})));
+rpc("ui/initialize", {protocolVersion: "2026-01-26", appInfo:{name:"job-run", version:"1"}, appCapabilities:{}});
+</script></body></html>
